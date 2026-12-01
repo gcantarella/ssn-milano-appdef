@@ -1,0 +1,27 @@
+'use client';
+
+import { Circle, MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import { useEffect, useMemo } from 'react';
+
+interface Struttura { id:number; nome:string; indirizzo:string; lat:number; lon:number; distanza_km?:number }
+
+const centerIcon=L.divIcon({className:'',html:'<div style="width:18px;height:18px;border-radius:50%;background:#0a9b70;border:4px solid white;box-shadow:0 5px 16px rgba(4,102,72,.35)"></div>',iconSize:[18,18],iconAnchor:[9,9]});
+const facilityIcon=L.divIcon({className:'',html:'<div style="width:32px;height:32px;border-radius:50% 50% 50% 8px;transform:rotate(-45deg);background:linear-gradient(135deg,#168bea,#0759a8);border:3px solid white;box-shadow:0 8px 20px rgba(16,84,150,.28)"><div style="width:10px;height:10px;border-radius:50%;background:white;position:absolute;left:8px;top:8px"></div></div>',iconSize:[32,32],iconAnchor:[16,31],popupAnchor:[0,-28]});
+
+function UpdateMap({centro,raggio}:{centro:[number,number];raggio:number}){
+  const map=useMap();
+  useEffect(()=>{map.flyTo(centro, raggio<=5?13:raggio<=10?12:raggio<=20?11:10,{duration:.8})},[centro,raggio,map]);
+  return null;
+}
+
+export default function MappaV2({centro,raggio,strutture}:{centro:[number,number];raggio:number;strutture:Struttura[]}){
+  const visible=useMemo(()=>strutture.filter(s=>typeof s.distanza_km!=='number'||s.distanza_km<=raggio),[strutture,raggio]);
+  return <MapContainer center={centro} zoom={13} style={{height:'100%',width:'100%',background:'#edf2f6'}}>
+    <TileLayer attribution='&copy; OpenStreetMap contributors' url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'/>
+    <UpdateMap centro={centro} raggio={raggio}/>
+    <Circle center={centro} radius={raggio*1000} pathOptions={{color:'#09855d',fillColor:'#12ad78',fillOpacity:.08,weight:2,dashArray:'8 8'}}/>
+    <Marker position={centro} icon={centerIcon}><Popup><strong>Punto di ricerca</strong></Popup></Marker>
+    {visible.map(s=><Marker key={s.id} position={[s.lat,s.lon]} icon={facilityIcon}><Popup minWidth={220}><div style={{fontFamily:'Inter,system-ui',padding:'3px'}}><strong style={{color:'#183650',fontSize:14}}>{s.nome}</strong><p style={{margin:'6px 0',color:'#65758a',fontSize:12,lineHeight:1.5}}>{s.indirizzo}</p>{typeof s.distanza_km==='number'&&<span style={{color:'#07885b',fontWeight:800,fontSize:12}}>{s.distanza_km.toFixed(1)} km dall’area</span>}</div></Popup></Marker>)}
+  </MapContainer>;
+}

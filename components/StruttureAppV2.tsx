@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { parseMetroBadges } from '@/lib/metroBadges';
 
 const Mappa = dynamic(() => import('./MappaV2'), { ssr: false });
 
@@ -15,6 +16,8 @@ type Struttura = {
   municipio: string | null;
   metro: string | null;
   asst: string | null;
+  telefono_ssn?: string | null;
+  telefono_lp?: string | null;
   lat: number;
   lon: number;
   distanza_km?: number;
@@ -68,12 +71,26 @@ export default function StruttureAppV2({ nome, isAdmin = false, mustChangePasswo
         setCaricamento(false);
         return;
       }
-      const { data, error } = await supabase
+
+      let { data, error } = await supabase
         .from('strutture')
-        .select('id,nome,indirizzo,citta,zona,municipio,metro,asst,lat,lon')
+        .select('id,nome,indirizzo,citta,zona,municipio,metro,asst,telefono_ssn,telefono_lp,lat,lon')
         .not('lat', 'is', null)
         .not('lon', 'is', null)
         .order('nome');
+
+      // Fallback se le colonne telefono_ssn/telefono_lp non sono ancora state migrate
+      if (error) {
+        const fallback = await supabase
+          .from('strutture')
+          .select('id,nome,indirizzo,citta,zona,municipio,metro,asst,lat,lon')
+          .not('lat', 'is', null)
+          .not('lon', 'is', null)
+          .order('nome');
+        data = fallback.data as typeof data;
+        error = fallback.error;
+      }
+
       if (error) setErrore('Impossibile caricare le strutture.');
       else setStrutture((data || []) as Struttura[]);
       setCaricamento(false);
@@ -190,7 +207,7 @@ export default function StruttureAppV2({ nome, isAdmin = false, mustChangePasswo
   return (
     <main style={{ minHeight: '100vh', background: '#f4f7fb', color: '#14213d', fontFamily: 'Inter,ui-sans-serif,system-ui' }}>
       <style>{`
-        .ssn-v2-layout { display: grid; grid-template-columns: 420px minmax(0, 1fr); height: calc(100vh - 82px); }
+        .ssn-v2-layout { display: grid; grid-template-columns: 440px minmax(0, 1fr); height: calc(100vh - 82px); }
         .ssn-v2-map { position: relative; padding: 18px; background: #eef3f7; min-height: 0; }
         @media (max-width: 860px) {
           .ssn-v2-layout { grid-template-columns: 1fr; height: auto; }
@@ -226,7 +243,7 @@ export default function StruttureAppV2({ nome, isAdmin = false, mustChangePasswo
 
       <div className="ssn-v2-layout">
         <aside style={{ background: '#fff', borderRight: '1px solid #e7edf5', overflowY: 'auto', zIndex: 20 }}>
-          <form onSubmit={e => { e.preventDefault(); void cerca(); }} style={{ padding: '28px 28px 22px', borderBottom: '1px solid #edf1f6' }}>
+          <form onSubmit={e => { e.preventDefault(); void cerca(); }} style={{ padding: '24px 24px 20px', borderBottom: '1px solid #edf1f6' }}>
             <div style={{ fontSize: 12, fontWeight: 850, color: '#71849f', letterSpacing: '0.11em', marginBottom: 10 }}>CERCA NELL’AREA</div>
             <div style={{ position: 'relative' }}>
               <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Indirizzo, zona o struttura" style={{ width: '100%', boxSizing: 'border-box', border: '1px solid #dce4ee', borderRadius: 14, padding: '15px 46px 15px 15px', outline: 'none', fontSize: 15, background: '#fbfcfe' }} />
@@ -241,17 +258,18 @@ export default function StruttureAppV2({ nome, isAdmin = false, mustChangePasswo
                 </div>
               )}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 24 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 20 }}>
               <span style={{ fontSize: 12, fontWeight: 850, color: '#71849f', letterSpacing: '0.08em' }}>RAGGIO</span>
               <span style={{ background: '#eaf8f2', color: '#07885b', border: '1px solid #d1f0e2', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontWeight: 850 }}>{raggio} km</span>
             </div>
-            <input aria-label="Raggio" type="range" min="1" max="30" value={raggio} onChange={e => setRaggio(Number(e.target.value))} style={{ width: '100%', margin: '14px 0', accentColor: '#08a56c' }} />
+            <input aria-label="Raggio" type="range" min="1" max="30" value={raggio} onChange={e => setRaggio(Number(e.target.value))} style={{ width: '100%', margin: '12px 0', accentColor: '#08a56c' }} />
             <div style={{ display: 'flex', justifyContent: 'space-between', color: '#98a7ba', fontSize: 11, fontWeight: 750 }}><span>1 km</span><span>15 km</span><span>30 km</span></div>
-            <button disabled={caricamento} type="submit" style={{ width: '100%', marginTop: 22, border: 0, borderRadius: 13, padding: '15px 18px', background: 'linear-gradient(135deg,#12ae78,#07845b)', color: '#fff', fontWeight: 850, fontSize: 15, boxShadow: '0 12px 28px rgba(8,165,108,.20)', cursor: 'pointer' }}>
+            <button disabled={caricamento} type="submit" style={{ width: '100%', marginTop: 18, border: 0, borderRadius: 13, padding: '15px 18px', background: 'linear-gradient(135deg,#12ae78,#07845b)', color: '#fff', fontWeight: 850, fontSize: 15, boxShadow: '0 12px 28px rgba(8,165,108,.20)', cursor: 'pointer' }}>
               {caricamento ? 'Caricamento…' : 'Cerca strutture'}
             </button>
           </form>
-          <div style={{ padding: '22px 28px' }}>
+
+          <div style={{ padding: '20px 24px' }}>
             {!ricercaEseguita ? (
               <div style={{ textAlign: 'center', padding: '48px 10px', color: '#8191a7' }}>
                 <div style={{ width: 72, height: 72, borderRadius: '50%', background: '#eef8f4', display: 'grid', placeItems: 'center', margin: '0 auto 14px', fontSize: 30 }}>⌖</div>
@@ -261,25 +279,88 @@ export default function StruttureAppV2({ nome, isAdmin = false, mustChangePasswo
             ) : (
               <>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                  <h2 style={{ marginTop: 0, fontSize: 17, color: '#30425d' }}>{descrizione}</h2>
+                  <h2 style={{ margin: 0, fontSize: 17, color: '#30425d' }}>{descrizione}</h2>
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#07885b' }}>{raggio} km</span>
                 </div>
                 {errore && <p style={{ color: '#b42318', fontSize: 13 }}>{errore}</p>}
-                <div style={{ display: 'grid', gap: 10, maxHeight: 'calc(100vh - 430px)', overflowY: 'auto' }}>
-                  {risultati.map(s => (
-                    <article key={s.id} style={{ border: '1px solid #e4eaf2', borderRadius: 13, padding: '14px 15px', background: '#fff', boxShadow: '0 5px 18px rgba(38,61,91,.035)' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                        <strong style={{ fontSize: 14, color: '#24364e' }}>{s.nome}</strong>
-                        {typeof s.distanza_km === 'number' && <span style={{ whiteSpace: 'nowrap', fontSize: 12, fontWeight: 850, color: '#07885b' }}>{s.distanza_km.toFixed(1)} km</span>}
-                      </div>
-                      <p style={{ margin: '6px 0 0', fontSize: 12, color: '#72839a', lineHeight: 1.5 }}>{s.indirizzo}{s.citta ? `, ${s.citta}` : ''}</p>
-                    </article>
-                  ))}
+                <div style={{ display: 'grid', gap: 10, maxHeight: 'calc(100vh - 410px)', overflowY: 'auto' }}>
+                  {risultati.map(s => {
+                    const badges = parseMetroBadges(s.metro);
+                    return (
+                      <article key={s.id} style={{ border: '1px solid #e4eaf2', borderRadius: 13, padding: '14px 15px', background: '#fff', boxShadow: '0 5px 18px rgba(38,61,91,.035)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                          <strong style={{ fontSize: 14, color: '#24364e' }}>{s.nome}</strong>
+                          {typeof s.distanza_km === 'number' && (
+                            <span style={{ whiteSpace: 'nowrap', fontSize: 12, fontWeight: 850, color: '#07885b' }}>
+                              {s.distanza_km.toFixed(1)} km
+                            </span>
+                          )}
+                        </div>
+                        <p style={{ margin: '5px 0 0', fontSize: 12, color: '#72839a', lineHeight: 1.5 }}>
+                          {s.indirizzo}{s.citta ? `, ${s.citta}` : ''}
+                        </p>
+
+                        {(s.zona || (s.municipio && s.municipio !== '/')) && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 7, alignItems: 'center' }}>
+                            {s.zona && (
+                              <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: '#f1f5f9', color: '#334155' }}>
+                                📍 {s.zona}
+                              </span>
+                            )}
+                            {s.municipio && s.municipio !== '/' && (
+                              <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: '#f8fafc', color: '#64748b', border: '1px solid #e2e8f0' }}>
+                                {s.municipio}
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        {badges.length > 0 && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 7, alignItems: 'center' }}>
+                            {badges.map(b => (
+                              <span
+                                key={b.label}
+                                style={{
+                                  display: 'inline-block',
+                                  padding: '2px 8px',
+                                  borderRadius: 6,
+                                  fontSize: 11,
+                                  fontWeight: 800,
+                                  background: b.bg,
+                                  color: b.color,
+                                }}
+                              >
+                                {b.label}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {(s.telefono_ssn || s.telefono_lp) && (
+                          <div style={{ marginTop: 9, paddingTop: 8, borderTop: '1px solid #f1f5f9', display: 'grid', gap: 4, fontSize: 12 }}>
+                            {s.telefono_ssn && (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <span style={{ background: '#eaf8f2', color: '#07885b', padding: '2px 6px', borderRadius: 5, fontWeight: 800, fontSize: 10 }}>SSN</span>
+                                <span style={{ color: '#334155', fontWeight: 600 }}>{s.telefono_ssn}</span>
+                              </div>
+                            )}
+                            {s.telefono_lp && (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <span style={{ background: '#eff6ff', color: '#1d4ed8', padding: '2px 6px', borderRadius: 5, fontWeight: 800, fontSize: 10 }}>LP / Privato</span>
+                                <span style={{ color: '#334155', fontWeight: 600 }}>{s.telefono_lp}</span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
                 </div>
               </>
             )}
           </div>
         </aside>
+
         <section className="ssn-v2-map">
           <div style={{ height: '100%', borderRadius: 22, overflow: 'hidden', boxShadow: '0 16px 48px rgba(29,48,77,.12)', border: '1px solid rgba(255,255,255,.8)' }}>
             <Mappa centro={centro} raggio={raggio} strutture={risultati} />

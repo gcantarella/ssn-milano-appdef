@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 
-const env: Record<string, string> = {};
+const env = {};
 for (const line of fs.readFileSync('.env.local', 'utf8').split(/\r?\n/)) {
   if (!line || line.startsWith('#')) continue;
   const idx = line.indexOf('=');
@@ -11,7 +11,7 @@ for (const line of fs.readFileSync('.env.local', 'utf8').split(/\r?\n/)) {
 const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
 
 // Mappatura recapiti ufficiali SSN & Libera Professione (LP / Privato)
-const ASST_PHONES: Record<string, { ssn: string; lp: string | null }> = {
+const ASST_PHONES = {
   'ASST NORD MILANO': { ssn: '800 638 638 / 02 999599', lp: '02 5799 1 (Centralino)' },
   'ASST FATEBENEFRATELLI SACCO': { ssn: '800 638 638 / 02 999599', lp: '800 890 890' },
   'ASST SANTI PAOLO E CARLO': { ssn: '800 638 638 / 02 999599', lp: '02 8184 4141 (S. Paolo) / 02 4022 2034 (S. Carlo)' },
@@ -26,7 +26,7 @@ const ASST_PHONES: Record<string, { ssn: string; lp: string | null }> = {
   'ASST DI LODI': { ssn: '800 638 638 / 02 999599', lp: '02 9995 99' },
 };
 
-const EEPA_RULES: Array<{ match: RegExp; ssn: string; lp: string }> = [
+const EEPA_RULES = [
   { match: /CDI CENTRO DIAGNOSTICO ITALIANO/i, ssn: '02 48317 555', lp: '02 48317 444' },
   { match: /AUXOLOGICO/i, ssn: '02 61911 2501', lp: '02 61911 2500' },
   { match: /SAN RAFFAELE/i, ssn: '02 2643 2643', lp: '02 2643 2643' },
@@ -50,7 +50,7 @@ async function run() {
 
   let updated = 0;
   for (const row of rows || []) {
-    let phones: { ssn: string; lp: string | null } | null = null;
+    let phones = null;
 
     if (row.asst && ASST_PHONES[row.asst]) {
       phones = ASST_PHONES[row.asst];

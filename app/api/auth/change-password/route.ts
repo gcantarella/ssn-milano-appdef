@@ -36,5 +36,13 @@ export async function POST(req: Request) {
   }).eq('id', sessionData.user.id);
 
   if (error) return NextResponse.json({ error: 'Errore durante il cambio password.' }, { status: 500 });
+
+  // Revoca tutte le altre sessioni attive dell'utente dopo il cambio password
+  await supabase
+    .from('app_sessions')
+    .update({ revoked_at: new Date().toISOString() })
+    .eq('user_id', sessionData.user.id)
+    .neq('id', sessionData.session.id);
+
   return NextResponse.json({ ok: true });
 }

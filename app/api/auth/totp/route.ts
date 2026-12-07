@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSession, getSupabase } from '@/lib/serverAccounts';
+import { createSessionToken, getClientIp, hashSessionToken } from '@/lib/accounts';
 import { createTotpSecret, verifyTotp } from '@/lib/totp';
 
 export const dynamic = 'force-dynamic';
@@ -63,9 +64,27 @@ export async function POST(req: Request) {
 
   if (error) return NextResponse.json({ error: 'Impossibile attivare TOTP.' }, { status: 500 });
 
-  // Estende la sessione corrente a 12 ore dopo l'attivazione del TOTP
-  const extendedExpiry = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
-  await supabase.from('app_sessions').update({ expires_at: extendedExpiry }).eq('id', sessionData.session.id);
+  // Sostituisce la sessione temporanea con una sessione completa valida 6 ore
+  const sessionTtlSeconds = 6 * 60 * 60;
+  const newToken = createSessionToken();
+  const extendedExpiry = new Date(Date.now() + sessionTtlSeconds * 1000).toISOString();
 
-  return NextResponse.json({ ok: true, enabled: true });
+  await supabase.from('app_sessions').update({ revoked_at: new Date().toISOString() }).eq('id', sessionData.session.id);
+  await supabase.from('app_sessions').insert([{
+    user_id: sessionData.user.id,
+    token_hash: hashSessionToken(newToken),
+    ip: getClientIp(req),
+    user_agent: req.headers.get('user-agent') || null,
+    expires_at: extendedExpiry,
+  }]);
+
+  const response = NextResponse.json({ ok: true, enabled: true });
+  response.cookies.set('ssn_session', newToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: sessionTtlSeconds,
+  });
+  return response;
 }

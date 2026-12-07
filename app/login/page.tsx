@@ -7,6 +7,7 @@ export default function LoginPage() {
   const [cognome, setCognome] = useState('');
   const [password, setPassword] = useState('');
   const [totp, setTotp] = useState('');
+  const [totpRequired, setTotpRequired] = useState(false);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -14,56 +15,203 @@ export default function LoginPage() {
     event.preventDefault();
     setLoading(true);
     setMessage('');
-    const response = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nome, cognome, password, totp }),
-    });
-    const data = await response.json();
-    setLoading(false);
-    if (!response.ok) {
-      if (data.totpSetupRequired) {
-        window.location.href = '/account-admin';
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nome, cognome, password, totp }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        if (data.totpSetupRequired) {
+          window.location.href = '/account-admin';
+          return;
+        }
+        if (data.totpRequired) {
+          setTotpRequired(true);
+        }
+        setMessage(data.error || 'Credenziali non valide.');
         return;
       }
-      setMessage(data.error || 'Accesso non riuscito.');
-      return;
+      window.location.href = data.role === 'admin' ? '/account-admin' : '/';
+    } catch {
+      setMessage('Impossibile contattare il server. Riprova.');
+    } finally {
+      setLoading(false);
     }
-    window.location.href = data.role === 'admin' ? '/account-admin' : '/';
   }
 
+  const inputStyle: React.CSSProperties = {
+    width: '100%',
+    boxSizing: 'border-box',
+    padding: '11px 13px',
+    borderRadius: 8,
+    border: '1px solid #cbd5e1',
+    background: '#ffffff',
+    color: '#0f172a',
+    fontSize: 15,
+    outline: 'none',
+  };
+
   return (
-    <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: 'linear-gradient(135deg,#020617,#0f172a)', color: '#f8fafc', fontFamily: 'Inter,system-ui,sans-serif' }}>
-      <form onSubmit={submit} style={{ width: 'min(420px,100%)', display: 'grid', gap: 16, padding: 32, borderRadius: 24, border: '1px solid rgba(255,255,255,.08)', background: 'rgba(15,23,42,.92)' }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 44 }}>🔐</div>
-          <h1 style={{ margin: '10px 0 4px' }}>Accedi</h1>
-          <p style={{ color: '#94a3b8', margin: 0 }}>SSN Milano</p>
+    <main
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: '24px 16px',
+        background: '#f1f5f9',
+        color: '#0f172a',
+        fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      }}
+    >
+      <div
+        style={{
+          width: 'min(420px, 100%)',
+          background: '#ffffff',
+          border: '1px solid #e2e8f0',
+          borderRadius: 12,
+          boxShadow: '0 4px 20px rgba(15, 23, 42, 0.06)',
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          style={{
+            padding: '24px 28px 20px',
+            borderBottom: '1px solid #f1f5f9',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 14,
+          }}
+        >
+          <div
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 10,
+              background: '#07885b',
+              color: '#ffffff',
+              display: 'grid',
+              placeItems: 'center',
+              fontWeight: 800,
+              fontSize: 14,
+              letterSpacing: '0.02em',
+              flexShrink: 0,
+            }}
+          >
+            SSN
+          </div>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#0f172a', lineHeight: 1.25 }}>
+              Portale Strutture Sanitarie
+            </h1>
+            <p style={{ margin: '3px 0 0', fontSize: 13, color: '#64748b' }}>
+              Milano · Servizio Sanitario Regionale
+            </p>
+          </div>
         </div>
-        {(['Nome', 'Cognome'] as const).map((label, index) => (
-          <label key={label} style={{ display: 'grid', gap: 8, color: '#cbd5e1', fontWeight: 600 }}>
-            {label}
+
+        <form onSubmit={submit} style={{ padding: '24px 28px 28px', display: 'grid', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 600, color: '#334155' }}>
+              Nome
+              <input
+                type="text"
+                autoComplete="given-name"
+                value={nome}
+                onChange={e => setNome(e.target.value)}
+                style={inputStyle}
+                required
+              />
+            </label>
+            <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 600, color: '#334155' }}>
+              Cognome
+              <input
+                type="text"
+                autoComplete="family-name"
+                value={cognome}
+                onChange={e => setCognome(e.target.value)}
+                style={inputStyle}
+                required
+              />
+            </label>
+          </div>
+
+          <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 600, color: '#334155' }}>
+            Password
             <input
-              value={index === 0 ? nome : cognome}
-              onChange={event => index === 0 ? setNome(event.target.value) : setCognome(event.target.value)}
-              style={{ width: '100%', boxSizing: 'border-box', padding: '14px 16px', borderRadius: 12, border: '1px solid rgba(148,163,184,.25)', background: '#020617', color: '#fff' }}
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              style={inputStyle}
               required
             />
           </label>
-        ))}
-        <label style={{ display: 'grid', gap: 8, color: '#cbd5e1', fontWeight: 600 }}>
-          Password
-          <input type="password" value={password} onChange={event => setPassword(event.target.value)} style={{ width: '100%', boxSizing: 'border-box', padding: '14px 16px', borderRadius: 12, border: '1px solid rgba(148,163,184,.25)', background: '#020617', color: '#fff' }} required />
-        </label>
-        <label style={{ display: 'grid', gap: 8, color: '#cbd5e1', fontWeight: 600 }}>
-          Codice autenticatore <span style={{ color:'#64748b', fontWeight:500 }}>(solo admin, dopo l’attivazione)</span>
-          <input inputMode="numeric" maxLength={6} value={totp} onChange={event => setTotp(event.target.value.replace(/\D/g,''))} placeholder="123456" style={{ width: '100%', boxSizing: 'border-box', padding: '14px 16px', borderRadius: 12, border: '1px solid rgba(148,163,184,.25)', background: '#020617', color: '#fff', letterSpacing:'0.18em' }} />
-        </label>
-        {message && <p style={{ margin: 0, color: '#fca5a5' }}>⚠️ {message}</p>}
-        <button disabled={loading} style={{ padding: 14, border: 0, borderRadius: 12, background: 'linear-gradient(90deg,#06b6d4,#3b82f6)', color: '#020617', fontWeight: 800 }}>
-          {loading ? 'Accesso…' : 'Accedi'}
-        </button>
-      </form>
+
+          <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 600, color: '#334155' }}>
+            <span>
+              Codice Authenticator{' '}
+              <span style={{ color: '#94a3b8', fontWeight: 400 }}>
+                {totpRequired ? '(richiesto)' : '(solo amministratore)'}
+              </span>
+            </span>
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={totp}
+              onChange={e => setTotp(e.target.value.replace(/\D/g, ''))}
+              placeholder="000000"
+              style={{ ...inputStyle, letterSpacing: '0.2em', fontVariantNumeric: 'tabular-nums' }}
+              required={totpRequired}
+            />
+          </label>
+
+          {message && (
+            <div
+              role="alert"
+              style={{
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: '#fef2f2',
+                border: '1px solid #fecaca',
+                color: '#991b1b',
+                fontSize: 13,
+                lineHeight: 1.4,
+              }}
+            >
+              {message}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            style={{
+              marginTop: 4,
+              padding: '12px 16px',
+              border: 0,
+              borderRadius: 8,
+              background: '#07885b',
+              color: '#ffffff',
+              fontSize: 15,
+              fontWeight: 600,
+              cursor: loading ? 'wait' : 'pointer',
+              opacity: loading ? 0.7 : 1,
+            }}
+          >
+            {loading ? 'Verifica in corso…' : 'Accedi'}
+          </button>
+        </form>
+      </div>
+
+      <p style={{ marginTop: 18, fontSize: 12, color: '#64748b', textAlign: 'center' }}>
+        Accesso riservato agli utenti autorizzati · Sessione valida 6 ore
+      </p>
     </main>
   );
 }

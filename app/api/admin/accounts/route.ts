@@ -54,6 +54,14 @@ export async function POST(req: Request) {
 
   if (!userId) return NextResponse.json({ error: 'User ID mancante.' }, { status: 400 });
 
+  // Protezione: non permette di disattivare o cancellare account admin
+  if (action === 'disable' || action === 'delete') {
+    const { data: target } = await supabase.from('app_users').select('role').eq('id', userId).maybeSingle();
+    if (target?.role === 'admin') {
+      return NextResponse.json({ error: 'Non è possibile disattivare o cancellare un account amministratore.' }, { status: 403 });
+    }
+  }
+
   if (action === 'reset-password') {
     const policyError = passwordPolicy(password);
     if (policyError) return NextResponse.json({ error: policyError }, { status: 400 });
